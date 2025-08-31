@@ -3,7 +3,7 @@
 client_id = "8d3a9b3d0285b0ba74b1dedaa6842156"
 name = "never-lose"
 handle = "never-lose"
-application_url = "https://ins-investigations-hospitality-once.trycloudflare.com"
+application_url = "https://student-basketball-gathering-elliott.trycloudflare.com"
 embedded = true
 
 [build]
@@ -26,7 +26,7 @@ api_version = "2025-07"
 scopes = "write_products"
 
 [auth]
-redirect_urls = ["https://ins-investigations-hospitality-once.trycloudflare.com/auth/callback", "https://ins-investigations-hospitality-once.trycloudflare.com/auth/shopify/callback", "https://ins-investigations-hospitality-once.trycloudflare.com/api/auth/callback"]
+redirect_urls = ["https://student-basketball-gathering-elliott.trycloudflare.com/auth/callback", "https://student-basketball-gathering-elliott.trycloudflare.com/auth/shopify/callback", "https://student-basketball-gathering-elliott.trycloudflare.com/api/auth/callback"]
 
 [pos]
 embedded = false
