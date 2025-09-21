@@ -9,8 +9,8 @@ export const links = () => [{ rel: "stylesheet", href: polarisStyles }];
 
 export const loader = async ({ request }) => {
   await authenticate.admin(request);
-
-  return { apiKey: process.env.SHOPIFY_API_KEY || "" };
+  const apiKey = process.env.SHOPIFY_API_KEY || "";
+  return { apiKey };
 };
 
 export default function App() {
@@ -22,8 +22,6 @@ export default function App() {
         <Link to="/app" rel="home">
           Product Recovery
         </Link>
-        <Link to="/app/recovery-history">Recovery History</Link>
-        <Link to="/app/settings">Settings</Link>
       </NavMenu>
       <Outlet />
     </AppProvider>

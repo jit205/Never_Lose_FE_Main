@@ -1,0 +1,105 @@
+{
+  "name": "Product Recovery Pro",
+  "handle": "never-lose",
+  "description": "Never lose your products again! Product Recovery Pro helps Shopify merchants recover accidentally deleted products with ease. Features include bulk recovery, recovery history, analytics, and automated backup monitoring.",
+  "short_description": "Recover deleted products with ease - never lose your inventory again!",
+  "long_description": "Product Recovery Pro is a powerful Shopify app designed to help merchants recover accidentally deleted products quickly and efficiently. Our app provides comprehensive recovery tools including bulk operations, detailed history tracking, performance analytics, and automated monitoring to ensure your product data is always safe.\n\nKey Features:\n• Bulk Product Recovery: Recover multiple deleted products at once\n• Recovery History: Track all recovery operations with detailed logs\n• Analytics Dashboard: Monitor recovery success rates and trends\n• Advanced Search: Find deleted products using various filters\n• Real-time Notifications: Get alerts when products are deleted\n• Audit Logging: Maintain compliance with detailed operation records\n• Automated Monitoring: Continuous backup verification\n• User Management: Role-based access controls\n\nPerfect for:\n• E-commerce stores with large product catalogs\n• Businesses that need compliance and audit trails\n• Teams requiring approval workflows for data operations\n• Merchants who want to prevent accidental data loss",
+  "categories": [
+    "productivity",
+    "inventory-management", 
+    "data-recovery",
+    "business-tools"
+  ],
+  "subcategories": [
+    "inventory",
+    "data-management",
+    "product-management"
+  ],
+  "developer": {
+    "name": "PreVinceres",
+    "website": "https://previnceres.com",
+    "support_email": "services@previnceres.com",
+    "privacy_policy_url": "https://previnceres.com/privacy",
+    "terms_of_service_url": "https://previnceres.com/terms"
+  },
+  "features": [
+    "Single product recovery",
+    "Bulk product recovery"
+  ],
+  "screenshots": [
+    {
+      "title": "Main Dashboard",
+      "description": "Product recovery dashboard with deleted products list",
+      "url": "https://previnceres.com/screenshots/dashboard.png"
+    }
+  ],
+  "videos": [
+    {
+      "title": "Product Recovery Demo",
+      "description": "See how easy it is to recover deleted products",
+      "url": "https://previnceres.com/videos/demo.mp4"
+    }
+  ],
+  "requirements": {
+    "shopify_plan": "Basic Shopify or higher",
+    "api_version": "2025-07",
+    "browser_support": [
+      "Chrome 90+",
+      "Firefox 88+",
+      "Safari 14+",
+      "Edge 90+"
+    ]
+  },
+  "permissions": {
+    "scopes": [
+      "read_products",
+      "write_products", 
+      "read_inventory",
+      "write_inventory",
+      "read_product_listings",
+      "write_product_listings",
+      "read_orders",
+      "read_customers",
+      "read_analytics"
+    ],
+    "webhooks": [
+      "app/uninstalled",
+      "app/scopes_update",
+      "products/delete",
+      "products/update"
+    ]
+  },
+  "support": {
+    "email": "support@yourcompany.com",
+    "phone": "+1-555-0123",
+    "hours": "Monday-Friday 9AM-6PM EST",
+    "response_time": "Within 24 hours",
+    "documentation": "https://previnceres.com/docs",
+    "tutorials": "https://previnceres.com/tutorials"
+  },
+  "compliance": {
+    "gdpr_compliant": true,
+    "ccpa_compliant": true,
+    "hipaa_compliant": false,
+    "sox_compliant": true,
+    "data_retention": "7 years for audit logs",
+    "data_encryption": "AES-256 encryption at rest and in transit"
+  },
+  "performance": {
+    "recovery_time": "< 5 minutes for most products",
+    "uptime": "99.9%",
+    "api_response_time": "< 2 seconds",
+    "max_products_per_batch": 1000
+  },
+  "languages": ["en"],
+  "regions": ["US", "CA", "UK", "AU", "DE", "FR", "JP"],
+  "tags": [
+    "product recovery",
+    "data backup",
+    "inventory management",
+    "business continuity",
+    "disaster recovery",
+    "compliance",
+    "audit logging"
+  ]
+}

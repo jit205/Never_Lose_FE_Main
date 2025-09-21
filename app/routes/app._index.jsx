@@ -22,32 +22,37 @@ import {
   Pagination,
   TextField,
   Icon,
-  ButtonGroup,
+  Divider,
 } from "@shopify/polaris";
-import { TitleBar, useAppBridge } from "@shopify/app-bridge-react";
+import { TitleBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
-import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
+import { SearchIcon, RefreshIcon } from "@shopify/polaris-icons";
+import RecoveryNotification from "../components/RecoveryNotification";
  
  
  export const loader = async ({ request }) => {
    const { session } = await authenticate.admin(request);
  
    const url = new URL(request.url);
-   const page = parseInt(url.searchParams.get("page") || "1", 10);
    const limit = parseInt(url.searchParams.get("limit") || "10", 10);
+   const next = url.searchParams.get("next") || "";
  
    const storeId = session?.shop || "";
-   const apiUrl = `http://localhost:8078/deleted-products?storeId=${encodeURIComponent(
-     storeId
-   )}&page=${page}&limit=${limit}`;
+   const params = new URLSearchParams({ storeId });
+   params.set("limit", String(limit));
+   if (next) params.set("next", next);
+   const apiUrl = `${process.env.API_URL}/deleted-products?${params.toString()}`;
  
    let products = [];
+   let nextCursor = "";
    try {
      const resp = await fetch(apiUrl);
      if (resp.ok) {
        const data = await resp.json();
-       // Map backend response to UI shape expected by the table
-       products = (Array.isArray(data) ? data : []).map((item) => {
+       // Expecting shape: { items: [...], next: string|null }
+       const items = Array.isArray(data?.items) ? data.items : (Array.isArray(data) ? data : []);
+       nextCursor = typeof data?.next === 'string' ? data.next : '';
+       products = items.map((item) => {
          const p = item?.product_data || {};
          const variants = Array.isArray(p.variants) ? p.variants : [];
          const price = variants[0]?.price ?? "0.00";
@@ -71,8 +76,8 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
      // Swallow errors to avoid breaking the page; UI can show empty state
    }
  
-   const hasNext = products.length === limit;
-   return { products, page, limit, hasNext };
+   const hasNext = Boolean(nextCursor);
+   return { products, limit, next: nextCursor, hasNext };
  };
  
  export const action = async ({ request }) => {
@@ -89,11 +94,14 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
        const numericId = typeof rawId === 'number' ? rawId : Number(String(rawId).match(/(\d+)$/)?.[1] || 0);
        if (!numericId) continue;
        try {
-         const response = await fetch('http://localhost:8078/create-product-from-db', {
-           method: 'POST',
-           headers: { 'Content-Type': 'application/json' },
-           body: JSON.stringify({ storeId, productId: numericId }),
-         });
+         const response = await fetch(
+           `${process.env.API_URL}/create-product-from-db`,
+           {
+             method: "POST",
+             headers: { "Content-Type": "application/json" },
+             body: JSON.stringify({ storeId, productId: numericId }),
+           }
+         );
          if (response.ok) {
            successCount++;
          }
@@ -113,16 +121,16 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
  
  export default function Index() {
    const fetcher = useFetcher();
-   const shopify = useAppBridge();
-   const { products: loaderProducts, page: loaderPage, limit: loaderLimit, hasNext: loaderHasNext } = useLoaderData();
+   const { products: loaderProducts, limit: loaderLimit, next: loaderNext, hasNext: loaderHasNext } = useLoaderData();
    
    const [deletedProducts, setDeletedProducts] = useState([]);
    const [selectedProducts, setSelectedProducts] = useState(new Set());
    const [showRecoveryModal, setShowRecoveryModal] = useState(false);
    const [searchTerm, setSearchTerm] = useState("");
-   const [currentPage, setCurrentPage] = useState(1);
    const [isLoading, setIsLoading] = useState(false);
+   const [isDataLoading, setIsDataLoading] = useState(false);
    const [recoveryStatus, setRecoveryStatus] = useState(null);
+   const [showLimitModal, setShowLimitModal] = useState(true);
    const pendingRecoveryIds = useRef(new Set());
    
    const itemsPerPage = loaderLimit || 10;
@@ -130,8 +138,8 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
    // Sync loader data into local state when it changes
    useEffect(() => {
      setDeletedProducts(Array.isArray(loaderProducts) ? loaderProducts : []);
-     setCurrentPage(loaderPage || 1);
-   }, [loaderProducts, loaderPage]);
+     setIsDataLoading(false);
+   }, [loaderProducts]);
   
    // React to recover action finishing
    useEffect(() => {
@@ -247,7 +255,6 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
    
    const allSelected = paginatedProducts.length > 0 && 
      paginatedProducts.every(p => selectedProducts.has(p.id));
-   const someSelected = selectedProducts.size > 0 && !allSelected;
    
    return (
      <Page
@@ -259,33 +266,24 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
          disabled: selectedProducts.size === 0,
          onClick: () => setShowRecoveryModal(true),
        }}
-       secondaryActions={[
-         {
-           content: 'Refresh',
-           icon: RefreshIcon,
-           onClick: () => {
-             // Trigger a reload by updating the URL with the same params
-             const params = new URLSearchParams({ page: String(currentPage), limit: String(itemsPerPage) });
-             window.location.search = params.toString();
-           },
-         },
-       ]}
      >
        <TitleBar title="Product Recovery" />
        
-       {recoveryStatus && (
-         <Banner
-           tone={recoveryStatus.success ? "success" : "critical"}
+       {/* Custom notification component */}
+       <Box padding="400">
+         <RecoveryNotification
+           status={recoveryStatus}
+           message={recoveryStatus?.message}
            onDismiss={() => setRecoveryStatus(null)}
-         >
-           {recoveryStatus.message}
-         </Banner>
-       )}
+           autoDismiss={true}
+           duration={5000}
+         />
+       </Box>
        
        <Layout>
          <Layout.Section>
            <Card>
-             <BlockStack gap="400">
+             <BlockStack gap="500">
                <InlineStack align="space-between">
                  <Text variant="headingMd" fontWeight="semibold">
                    Deleted Products ({filteredProducts.length})
@@ -304,7 +302,14 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
                  onClearButtonClick={() => setSearchTerm("")}
                />
                
-               {filteredProducts.length === 0 ? (
+               {isDataLoading ? (
+                 <Box paddingBlock="800">
+                   <InlineStack align="center">
+                     <Spinner size="large" />
+                     <Text variant="bodyMd" color="subdued">Loading products...</Text>
+                   </InlineStack>
+                 </Box>
+               ) : filteredProducts.length === 0 ? (
                  <EmptyState
                    heading="No deleted products found"
                    image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
@@ -321,17 +326,14 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
                    />
                    
                    <Pagination
-                     label={`Page ${currentPage}`}
-                     hasPrevious={currentPage > 1}
-                     onPrevious={() => {
-                       const prev = Math.max(1, currentPage - 1);
-                       const params = new URLSearchParams({ page: String(prev), limit: String(itemsPerPage) });
-                       window.location.search = params.toString();
-                     }}
+                     label={loaderHasNext ? `More items available` : `End of list`}
+                     hasPrevious={false}
+                     onPrevious={() => {}}
                      hasNext={Boolean(loaderHasNext)}
                      onNext={() => {
-                       const next = currentPage + 1;
-                       const params = new URLSearchParams({ page: String(next), limit: String(itemsPerPage) });
+                       setIsDataLoading(true);
+                       const params = new URLSearchParams({ limit: String(itemsPerPage) });
+                       if (loaderHasNext && loaderNext) params.set('next', loaderNext);
                        window.location.search = params.toString();
                      }}
                    />
@@ -342,73 +344,50 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
          </Layout.Section>
          
          <Layout.Section secondary>
-           <Card>
-             <BlockStack gap="400">
-               <Text variant="headingMd" fontWeight="semibold">
-                 Recovery Summary
-               </Text>
-               
-               <BlockStack gap="300">
-                 <InlineStack align="space-between">
-                   <Text variant="bodyMd">Total Deleted Products:</Text>
-                   <Badge tone="info">{filteredProducts.length}</Badge>
-                 </InlineStack>
+           <Box borderWidth="1" borderColor="border" borderRadius="200">
+             <Card>
+               <BlockStack gap="400">
+                 <Text variant="headingMd" fontWeight="semibold">
+                   Recovery Summary
+                 </Text>
                  
-                 <InlineStack align="space-between">
-                   <Text variant="bodyMd">Selected for Recovery:</Text>
-                   <Badge tone="success">{selectedProducts.size}</Badge>
-                 </InlineStack>
+                 <BlockStack gap="300">
+                   <InlineStack align="space-between">
+                     <Text variant="bodyMd">Total Deleted Products:</Text>
+                     <Badge tone="info">{filteredProducts.length}</Badge>
+                   </InlineStack>
+                   
+                   <InlineStack align="space-between">
+                     <Text variant="bodyMd">Selected for Recovery:</Text>
+                     <Badge tone="success">{selectedProducts.size}</Badge>
+                   </InlineStack>
+                   
+                   <InlineStack align="space-between">
+                     <Text variant="bodyMd">Recovery Progress:</Text>
+                     <Text variant="bodyMd" color="subdued">
+                       {selectedProducts.size > 0 ? 'Ready to recover' : 'No products selected'}
+                     </Text>
+                   </InlineStack>
+                 </BlockStack>
                  
-                 <InlineStack align="space-between">
-                   <Text variant="bodyMd">Recovery Progress:</Text>
-                   <Text variant="bodyMd" color="subdued">
-                     {selectedProducts.size > 0 ? 'Ready to recover' : 'No products selected'}
-                   </Text>
-                 </InlineStack>
+                 {selectedProducts.size > 0 && (
+                   <>
+                     <Box paddingBlockStart="200" />
+                     <Divider />
+                     <Box paddingBlockStart="400" />
+                     <Button
+                       fullWidth
+                       variant="primary"
+                       icon={RefreshIcon}
+                       onClick={() => setShowRecoveryModal(true)}
+                     >
+                       Recover {selectedProducts.size} Product{selectedProducts.size !== 1 ? 's' : ''}
+                     </Button>
+                   </>
+                 )}
                </BlockStack>
-               
-               {selectedProducts.size > 0 && (
-                 <Button
-                   fullWidth
-                   variant="primary"
-                   icon={RefreshIcon}
-                   onClick={() => setShowRecoveryModal(true)}
-                 >
-                   Recover {selectedProducts.size} Product{selectedProducts.size !== 1 ? 's' : ''}
-                 </Button>
-               )}
-             </BlockStack>
-           </Card>
-           
-           <Card>
-             <BlockStack gap="400">
-               <Text variant="headingMd" fontWeight="semibold">
-                 Quick Actions
-               </Text>
-               
-               <ButtonGroup fullWidth>
-                 <Button
-                   icon={RefreshIcon}
-                   onClick={() => {
-                     const params = new URLSearchParams({ page: String(currentPage), limit: String(itemsPerPage) });
-                     window.location.search = params.toString();
-                   }}
-                 >
-                   Refresh List
-                 </Button>
-                 <Button
-                   // icon={CancelIcon}
-                   variant="plain"
-                   tone="critical"
-                   onClick={() => {
-                     setRecoveryStatus({ success: false, message: 'Bulk delete not implemented yet' });
-                   }}
-                 >
-                   Bulk Delete
-                 </Button>
-               </ButtonGroup>
-             </BlockStack>
-           </Card>
+             </Card>
+           </Box>
          </Layout.Section>
        </Layout>
        
@@ -469,6 +448,34 @@ import { SearchIcon, RefreshIcon, CheckIcon } from "@shopify/polaris-icons";
            </BlockStack>
          </Modal.Section>
        </Modal>
+
+      <Modal
+        open={showLimitModal}
+        onClose={() => setShowLimitModal(false)}
+        title="Application Limits and Services"
+        primaryAction={{
+          content: 'Acknowledge',
+          onAction: () => setShowLimitModal(false),
+        }}
+      >
+        <Modal.Section>
+          <BlockStack gap="400">
+            <Text variant="bodyMd">
+              Currently, our app is limited to recovering a maximum of 300 products.
+            </Text>
+            <Text variant="bodyMd">
+              If you want to recover more products than the limit, please contact our support at{' '}
+              <Link url={`mailto:${import.meta.env.VITE_SUPPORT_EMAIL}`}>
+                {import.meta.env.VITE_SUPPORT_EMAIL}
+              </Link>
+              .
+            </Text>
+            <Text variant="bodyMd">
+              If you require any customization services, you can also connect with us to get a quote at the lowest price.
+            </Text>
+          </BlockStack>
+        </Modal.Section>
+      </Modal>
      </Page>
    );
  }
